@@ -2,6 +2,10 @@ const mongoose = require('mongoose');
 
 let mongod = null;
 
+// Mask password in connection string before logging
+const redactUri = (uri = '') =>
+  uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:****@');
+
 const connectDB = async () => {
   // If already connected, do not attempt to reconnect
   if (mongoose.connection.readyState >= 1) {
@@ -9,16 +13,22 @@ const connectDB = async () => {
   }
 
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/jobconnect-ai';
-  
+  const safeUri = redactUri(uri);
+  const isLocal = uri.includes('127.0.0.1') || uri.includes('localhost');
+
   try {
-    // Attempt standard connection with 2-second server selection timeout
+    if (uri.includes('<db_password>') || uri.includes('<password>')) {
+      throw new Error('MONGODB_URI still contains the <db_password> placeholder. Replace it with your actual Atlas database user password.');
+    }
+
+    // Use a 10s timeout for remote MongoDB Atlas SRV connections, 2s for fast local fallback
     const conn = await mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 2000,
+      serverSelectionTimeoutMS: isLocal ? 2000 : 10000,
     });
     console.log(`[JobConnect AI] MongoDB Connected to: ${conn.connection.host}/${conn.connection.name}`);
     return conn;
   } catch (err) {
-    console.warn(`[JobConnect AI] Could not connect to external MongoDB at ${uri} (${err.message})`);
+    console.warn(`[JobConnect AI] Could not connect to external MongoDB at ${safeUri} (${err.message})`);
     console.log('[JobConnect AI] Starting embedded In-Memory MongoDB server for seamless zero-setup execution...');
     
     try {

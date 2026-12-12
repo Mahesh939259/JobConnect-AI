@@ -4,7 +4,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const { connectDB } = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
@@ -23,6 +23,9 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
+
+// Trust first proxy (required for Render/reverse proxies with express-rate-limit)
+app.set('trust proxy', 1);
 
 // Security headers (allow loading uploaded images & documents from frontend)
 app.use(
